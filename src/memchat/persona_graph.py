@@ -289,7 +289,7 @@ class PersonaGraph:
                 embedding_dim = len(fact.embedding)
                 break
         if embedding_dim == 0:
-            embedding_dim = self.settings.azure_embedding_dim
+            embedding_dim = self.settings.embedding_dim
 
         return {
             "format": PERSONA_EXPORT_FORMAT,

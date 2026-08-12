@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
 import numpy as np
 from openai import AsyncAzureOpenAI
 
@@ -9,7 +10,7 @@ from memchat.config import Settings
 
 
 class AzureClient:
-    """Shared Azure OpenAI chat + embedding helpers."""
+    """Azure chat + pluggable embeddings (Azure OpenAI or Ollama)."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -18,11 +19,20 @@ class AzureClient:
             api_version=settings.azure_api_version,
             azure_endpoint=settings.azure_endpoint,
         )
-        self._embed = AsyncAzureOpenAI(
-            api_key=settings.azure_api_key,
-            api_version=settings.azure_embedding_api_version,
-            azure_endpoint=settings.azure_endpoint,
-        )
+        self._embed: AsyncAzureOpenAI | None = None
+        if settings.embedding_provider == "azure":
+            if not settings.azure_embedding_deployment:
+                raise ValueError("Azure embedding deployment is not configured")
+            self._embed = AsyncAzureOpenAI(
+                api_key=settings.azure_api_key,
+                api_version=settings.azure_embedding_api_version
+                or settings.azure_api_version,
+                azure_endpoint=settings.azure_endpoint,
+            )
+        self._http = httpx.AsyncClient(timeout=120.0)
+
+    async def aclose(self) -> None:
+        await self._http.aclose()
 
     async def chat(
         self,
@@ -55,7 +65,15 @@ class AzureClient:
 
     async def embed(self, texts: list[str]) -> np.ndarray:
         if not texts:
-            return np.zeros((0, self.settings.azure_embedding_dim), dtype=np.float32)
+            return np.zeros((0, self.settings.embedding_dim), dtype=np.float32)
+
+        if self.settings.embedding_provider == "ollama":
+            return await self._embed_ollama(texts)
+        return await self._embed_azure(texts)
+
+    async def _embed_azure(self, texts: list[str]) -> np.ndarray:
+        if self._embed is None or not self.settings.azure_embedding_deployment:
+            raise RuntimeError("Azure embedding client is not configured")
 
         response = await self._embed.embeddings.create(
             model=self.settings.azure_embedding_deployment,
@@ -63,6 +81,45 @@ class AzureClient:
         )
         vectors = [item.embedding for item in response.data]
         return np.array(vectors, dtype=np.float32)
+
+    async def _embed_ollama(self, texts: list[str]) -> np.ndarray:
+        url = f"{self.settings.ollama_base_url}/api/embed"
+        try:
+            response = await self._http.post(
+                url,
+                json={
+                    "model": self.settings.ollama_embedding_model,
+                    "input": texts,
+                },
+            )
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise RuntimeError(
+                f"Ollama embedding request failed ({url}). "
+                f"Is Ollama running and is model "
+                f"{self.settings.ollama_embedding_model!r} pulled? ({exc})"
+            ) from exc
+
+        payload = response.json()
+        embeddings = payload.get("embeddings")
+        if not isinstance(embeddings, list) or not embeddings:
+            raise RuntimeError(
+                "Ollama /api/embed returned no embeddings. "
+                f"Response keys: {sorted(payload.keys())}"
+            )
+
+        matrix = np.array(embeddings, dtype=np.float32)
+        if matrix.ndim != 2:
+            raise RuntimeError(
+                f"Unexpected Ollama embedding shape {matrix.shape}; expected 2D"
+            )
+        if matrix.shape[1] != self.settings.embedding_dim:
+            raise RuntimeError(
+                f"Ollama embedding dim is {matrix.shape[1]}, but "
+                f"MEMCHAT/OLLAMA_EMBEDDING_DIM is {self.settings.embedding_dim}. "
+                "Update OLLAMA_EMBEDDING_DIM (and reset graphs if switching dims)."
+            )
+        return matrix
 
     async def lightrag_llm(
         self,

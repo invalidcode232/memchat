@@ -11,9 +11,10 @@ Each user message retrieves from both graphs; Azure OpenAI (`gpt-5-mini`) genera
 
 - Python ≥ 3.13
 - [uv](https://docs.astral.sh/uv/)
-- Azure OpenAI resource with:
-  - Chat deployment: `gpt-5-mini` (or set `AZURE_OPENAI_DEPLOYMENT`)
-  - Embedding deployment: e.g. `text-embedding-3-small` (`gpt-5-mini` cannot embed)
+- Azure OpenAI chat deployment: `gpt-5-mini` (or set `AZURE_OPENAI_DEPLOYMENT`)
+- Embeddings via **either**:
+  - Azure embedding deployment (e.g. `text-embedding-3-small`), or
+  - local [Ollama](https://ollama.com/) embedding model (e.g. `nomic-embed-text`)
 
 ## Setup
 
@@ -31,9 +32,32 @@ Fill in `.env`:
 | `AZURE_OPENAI_ENDPOINT` | e.g. `https://YOUR_RESOURCE.openai.azure.com/` |
 | `AZURE_OPENAI_API_VERSION` | Chat API version |
 | `AZURE_OPENAI_DEPLOYMENT` | Chat deployment name (`gpt-5-mini`) |
-| `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` | Embedding deployment name |
+| `MEMCHAT_EMBEDDING_PROVIDER` | `azure` (default) or `ollama` |
+| `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` | Required when provider=`azure` |
 | `AZURE_OPENAI_EMBEDDING_API_VERSION` | Optional; defaults to chat API version |
-| `AZURE_OPENAI_EMBEDDING_DIM` | Embedding size (1536 for `text-embedding-3-small`) |
+| `AZURE_OPENAI_EMBEDDING_DIM` | Azure embedding size (1536 for `text-embedding-3-small`) |
+| `OLLAMA_BASE_URL` | Ollama host (default `http://127.0.0.1:11434`) |
+| `OLLAMA_EMBEDDING_MODEL` | e.g. `nomic-embed-text` |
+| `OLLAMA_EMBEDDING_DIM` | Must match the model (768 for `nomic-embed-text`) |
+
+### Ollama embeddings
+
+```bash
+ollama pull nomic-embed-text
+```
+
+In `.env`:
+
+```env
+MEMCHAT_EMBEDDING_PROVIDER=ollama
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_EMBEDDING_MODEL=nomic-embed-text
+OLLAMA_EMBEDDING_DIM=768
+```
+
+Chat/generation still uses Azure. Only embeddings switch to Ollama.
+
+If you change embedding provider or dimension, run `/reset` (or delete `.memchat/`) so stored vectors stay consistent.
 
 ## Run
 

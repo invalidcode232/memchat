@@ -28,7 +28,7 @@ class ConversationGraph:
             working_dir=str(self.working_dir),
             llm_model_func=self.azure.lightrag_llm,
             embedding_func=EmbeddingFunc(
-                embedding_dim=self.settings.azure_embedding_dim,
+                embedding_dim=self.settings.embedding_dim,
                 max_token_size=8192,
                 func=self.azure.lightrag_embed,
             ),

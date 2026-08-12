@@ -17,14 +17,16 @@ Commands: /quit  /persona  /export <path>  /import <path>  /reset  /help
 """
 
 
-async def _build(settings: Settings) -> tuple[ChatOrchestrator, ConversationGraph, PersonaGraph]:
+async def _build(
+    settings: Settings,
+) -> tuple[ChatOrchestrator, ConversationGraph, PersonaGraph, AzureClient]:
     azure = AzureClient(settings)
     conversation = ConversationGraph(settings, azure)
     persona = PersonaGraph(settings, azure)
     await conversation.initialize()
     await persona.load_or_seed()
     orchestrator = ChatOrchestrator(settings, azure, conversation, persona)
-    return orchestrator, conversation, persona
+    return orchestrator, conversation, persona, azure
 
 
 def _command_args(user_input: str) -> tuple[str, list[str]]:
@@ -35,7 +37,17 @@ def _command_args(user_input: str) -> tuple[str, list[str]]:
 
 async def run_repl(settings: Settings) -> int:
     print(BANNER)
-    orchestrator, conversation, persona = await _build(settings)
+    print(
+        f"Embeddings: {settings.embedding_provider} "
+        f"(dim={settings.embedding_dim}"
+        + (
+            f", model={settings.ollama_embedding_model}"
+            if settings.embedding_provider == "ollama"
+            else f", deployment={settings.azure_embedding_deployment}"
+        )
+        + ")"
+    )
+    orchestrator, conversation, persona, azure = await _build(settings)
 
     try:
         while True:
@@ -115,6 +127,7 @@ async def run_repl(settings: Settings) -> int:
                 print(f"[persona] {', '.join(result.persona_updates)}")
     finally:
         await conversation.finalize()
+        await azure.aclose()
 
     return 0
 

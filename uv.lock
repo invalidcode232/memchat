@@ -675,6 +675,7 @@ name = "memchat"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "httpx" },
     { name = "lightrag-hku" },
     { name = "networkx" },
     { name = "numpy" },
@@ -684,6 +685,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "httpx", specifier = ">=0.27.0" },
     { name = "lightrag-hku", specifier = ">=1.4.0" },
     { name = "networkx", specifier = ">=3.0" },
     { name = "numpy", specifier = ">=2.0.0" },
