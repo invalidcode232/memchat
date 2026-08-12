@@ -1,0 +1,23 @@
+[project]
+name = "memchat"
+version = "0.1.0"
+description = "Dual-graph CLI chatbot: LightRAG conversation memory + structured persona graph"
+readme = "README.md"
+authors = [
+    { name = "invalidcode232", email = "mail@sungardajames.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "lightrag-hku>=1.4.0",
+    "openai>=1.60.0",
+    "python-dotenv>=1.0.0",
+    "numpy>=2.0.0",
+    "networkx>=3.0",
+]
+
+[project.scripts]
+memchat = "memchat.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.3,<0.13.0"]
+build-backend = "uv_build"
